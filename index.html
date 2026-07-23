@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Badminton Smash - Difficulty Mode</title>
+
+    <style>
+        body {
+            text-align: center;
+            font-family: Arial;
+            background-color: lightblue;
+        }
+
+        h1 {
+            color: darkblue;
+        }
+
+        canvas {
+            background-color: green;
+            border: 5px solid white;
+            display: block;
+            margin: 20px auto;
+        }
+
+        #games {
+            font-size: 22px;
+            font-weight: bold;
+        }
+
+        #score {
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        #message {
+            font-size: 26px;
+            font-weight: bold;
+            min-height: 35px;
+        }
+
+        button {
+            padding: 12px 20px;
+            font-size: 17px;
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            margin: 5px;
+        }
+
+        .easy {
+            background-color: lightgreen;
+        }
+
+        .medium {
+            background-color: yellow;
+        }
+
+        .hard {
+            background-color: red;
+            color: white;
+        }
+
+        .reset {
+            background-color: darkblue;
+            color: white;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>🏸 Badminton Smash</h1>
+
+    <div id="games">
+        🏆 Match: You 0 - 0 AI
+    </div>
+
+    <div id="score">
+        🔵 Game Score: 0 - 0
+    </div>
+
+    <p>
+        Difficulty:
+    </p>
+
+    <button class="easy" onclick="setDifficulty('easy')">
+        🟢 Easy
+    </button>
+
+    <button class="medium" onclick="setDifficulty('medium')">
+        🟡 Medium
+    </button>
+
+    <button class="hard" onclick="setDifficulty('hard')">
+        🔴 Hard
+    </button>
+
+    <p id="difficultyText">
+        Current Difficulty: Easy
+    </p>
+
+    <p>
+        ⬅️ ➡️ Move |
+        ⬆️ Jump |
+        SPACE = Smash
+    </p>
+
+    <canvas
+        id="gameCanvas"
+        width="800"
+        height="400">
+    </canvas>
+
+    <div id="message"></div>
+
+    <br>
+
+    <button class="reset" onclick="nextGame()">
+        ▶️ Next Game
+    </button>
+
+    <button class="reset" onclick="newMatch()">
+        🔄 New Match
+    </button>
+
+
+    <script>
+
+        // =========================
+        // CANVAS
+        // =========================
+
+        const canvas =
+            document.getElementById("gameCanvas");
+
+        const ctx =
+            canvas.getContext("2d");
+
+
+        // =========================
+        // PLAYER
+        // =========================
+
+        let player = {
+
+            x: 100,
+
+            y: 300,
+
+            width: 40,
+
+            height: 70,
+
+            speed: 5,
+
+            jumping: false,
+
+            velocityY: 0
+
+        };
+
+
+        // =========================
+        // AI
+        // =========================
+
+        let opponent = {
+
+            x: 700,
+
+            y: 300,
+
+            width: 40,
+
+            height: 70,
+
+            speed: 1.5
+
+        };
+
+
+        // =========================
+        // SHUTTLE
+        // =========================
+
+        let shuttle = {
+
+            x: 400,
+
+            y: 200,
+
+            radius: 10,
+
+            speedX: 2,
+
+            speedY: 1
+
+        };
+
+
+        // =========================
+        // SCORES
+        // =========================
+
+        let playerScore = 0;
+
+        let aiScore = 0;
+
+        let playerGames = 0;
+
+        let aiGames = 0;
+
+
+        // =========================
+        // GAME VARIABLES
+        // =========================
+
+        let keys = {};
+
+        let gameOver = false;
+
+        let matchOver = false;
+
+        let canAIHit = true;
+
+
+        // =========================
+        // DIFFICULTY
+        // =========================
+
+        let difficulty = "easy";
+
+
+        // =========================
+        // SET DIFFICULTY
+        // =========================
+
+        function setDifficulty(level) {
+
+            difficulty = level;
+
+
+            if (level === "easy") {
+
+                opponent.speed = 1.5;
+
+                document.getElementById(
+                    "difficultyText"
+                ).innerHTML =
+                    "Current Difficulty: 🟢 Easy";
+
+            }
+
+
+            if (level === "medium") {
+
+                opponent.speed = 3;
+
+                document.getElementById(
+                    "difficultyText"
+                ).innerHTML =
+                    "Current Difficulty: 🟡 Medium";
+
+            }
+
+
+            if (level === "hard") {
+
+                opponent.speed = 5;
+
+                document.getElementById(
+                    "difficultyText"
+                ).innerHTML =
+                    "Current Difficulty: 🔴 Hard";
+
+            }
+
+        }
+
+
+        // =========================
+        // KEYBOARD
+        // =========================
+
+        document.addEventListener(
+            "keydown",
+            function(event) {
+
+                keys[event.code] = true;
+
+
+                if (
+                    event.code === "Space"
+                ) {
+
+                    hitShuttle();
+
+                }
+
+            }
+        );
+
+
+        document.addEventListener(
+            "keyup",
+            function(event) {
+
+                keys[event.code] = false;
+
+            }
+        );
+
+
+        // =========================
+        // PLAYER HITS
+        // =========================
+
+        function hitShuttle() {
+
+            if (
+                gameOver ||
+                matchOver
+            ) {
+
+                return;
+
+            }
+
+
+            let playerCenterX =
+                player.x +
+                player.width / 2;
+
+
+            let playerCenterY =
+                player.y +
+                player.height / 2;
+
+
+            let distanceX =
+                Math.abs(
+                    playerCenterX -
+                    shuttle.x
+                );
+
+
+            let distanceY =
+                Math.abs(
+                    playerCenterY -
+                    shuttle.y
+                );
+
+
+            if (
+                distanceX < 120 &&
+                distanceY < 120
+            ) {
+
+                shuttle.speedX = 8;
+
+                shuttle.speedY = -6;
+
+            }
+
+        }
+
+
+        // =========================
+        // UPDATE DISPLAY
+        // =========================
+
+        function updateDisplay() {
+
+            document.getElementById(
+                "score"
+            ).innerHTML =
+
+                "🔵 Game Score: " +
+                playerScore +
+                " - " +
+                aiScore;
+
+
+            document.getElementById(
+                "games"
+            ).innerHTML =
+
+                "🏆 Match: You " +
+                playerGames +
+                " - " +
+                aiGames +
+                " AI";
+
+        }
+
+
+        // =========================
+        // PLAYER WINS POINT
+        // =========================
+
+        function playerWinsPoint() {
+
+            playerScore++;
+
+            updateDisplay();
+
+            checkGameWinner();
+
+        }
+
+
+        // =========================
+        // AI WINS POINT
+        // =========================
+
+        function aiWinsPoint() {
+
+            aiScore++;
+
+            updateDisplay();
+
+            checkGameWinner();
+
+        }
+
+
+        // =========================
+        // CHECK GAME WINNER
+        // =========================
+
+        function checkGameWinner() {
+
+
+            let playerWon =
+
+                playerScore >= 21 &&
+
+                playerScore -
+                aiScore >= 2;
+
+
+            let aiWon =
+
+                aiScore >= 21 &&
+
+                aiScore -
+                playerScore >= 2;
+
+
+            // PLAYER WINS GAME
+
+            if (
+                playerWon ||
+                playerScore === 30
+            ) {
+
+                playerGames++;
+
+                gameOver = true;
+
+
+                document.getElementById(
+                    "message"
+                ).innerHTML =
+
+                    "🏆 YOU WIN THE GAME!";
+
+
+                updateDisplay();
+
+                checkMatchWinner();
+
+            }
+
+
+            // AI WINS GAME
+
+            else if (
+                aiWon ||
+                aiScore === 30
+            ) {
+
+                aiGames++;
+
+                gameOver = true;
+
+
+                document.getElementById(
+                    "message"
+                ).innerHTML =
+
+                    "🤖 AI WINS THE GAME!";
+
+
+                updateDisplay();
+
+                checkMatchWinner();
+
+            }
+
+        }
+
+
+        // =========================
+        // CHECK MATCH WINNER
+        // =========================
+
+        function checkMatchWinner() {
+
+
+            if (
+                playerGames === 2
+            ) {
+
+                matchOver = true;
+
+
+                document.getElementById(
+                    "message"
+                ).innerHTML =
+
+                    "🥇🏆 YOU WIN THE MATCH! 🏆🥇";
+
+            }
+
+
+            else if (
+                aiGames === 2
+            ) {
+
+                matchOver = true;
+
+
+                document.getElementById(
+                    "message"
+                ).innerHTML =
+
+                    "🤖 AI WINS THE MATCH!";
+
+            }
+
+        }
+
+
+        // =========================
+        // NEXT GAME
+        // =========================
+
+        function nextGame() {
+
+
+            if (
+                matchOver
+            ) {
+
+                return;
+
+            }
+
+
+            playerScore = 0;
+
+            aiScore = 0;
+
+            gameOver = false;
+
+
+            resetPositions();
+
+            updateDisplay();
+
+
+            document.getElementById(
+                "message"
+            ).innerHTML = "";
+
+        }
+
+
+        // =========================
+        // NEW MATCH
+        // =========================
+
+        function newMatch() {
+
+
+            playerScore = 0;
+
+            aiScore = 0;
+
+            playerGames = 0;
+
+            aiGames = 0;
+
+            gameOver = false;
+
+            matchOver = false;
+
+
+            resetPositions();
+
+            updateDisplay();
+
+
+            document.getElementById(
+                "message"
+            ).innerHTML = "";
+
+        }
+
+
+        // =========================
+        // RESET POSITIONS
+        // =========================
+
+        function resetPositions() {
+
+
+            player.x = 100;
+
+            player.y = 300;
+
+
+            opponent.x = 700;
+
+            opponent.y = 300;
+
+
+            shuttle.x = 400;
+
+            shuttle.y = 200;
+
+
+            shuttle.speedX = 2;
+
+            shuttle.speedY = 1;
+
+
+            canAIHit = true;
+
+        }
+
+
+        // =========================
+        // UPDATE GAME
+        // =========================
+
+        function update() {
+
+
+            if (
+                gameOver ||
+                matchOver
+            ) {
+
+                return;
+
+            }
+
+
+            // PLAYER LEFT
+
+            if (
+                keys["ArrowLeft"]
+            ) {
+
+                player.x -=
+                    player.speed;
+
+            }
+
+
+            // PLAYER RIGHT
+
+            if (
+                keys["ArrowRight"]
+            ) {
+
+                player.x +=
+                    player.speed;
+
+            }
+
+
+            // PLAYER LIMIT
+
+            if (
+                player.x < 0
+            ) {
+
+                player.x = 0;
+
+            }
+
+
+            if (
+                player.x > 360
+            ) {
+
+                player.x = 360;
+
+            }
+
+
+            // PLAYER JUMP
+
+            if (
+                keys["ArrowUp"] &&
+                !player.jumping
+            ) {
+
+                player.jumping = true;
+
+                player.velocityY = -12;
+
+            }
+
+
+            // GRAVITY
+
+            if (
+                player.jumping
+            ) {
+
+                player.y +=
+                    player.velocityY;
+
+                player.velocityY +=
+                    0.5;
+
+
+                if (
+                    player.y >= 300
+                ) {
+
+                    player.y = 300;
+
+                    player.jumping =
+                        false;
+
+                }
+
+            }
+
+
+            // =========================
+            // AI MOVEMENT
+            // =========================
+
+            if (
+                shuttle.y <
+                opponent.y
+            ) {
+
+                opponent.y -=
+                    opponent.speed;
+
+            }
+
+
+            if (
+                shuttle.y >
+                opponent.y +
+                opponent.height
+            ) {
+
+                opponent.y +=
+                    opponent.speed;
+
+            }
+
+
+            // AI LIMIT
+
+            if (
+                opponent.y < 50
+            ) {
+
+                opponent.y = 50;
+
+            }
+
+
+            if (
+                opponent.y > 300
+            ) {
+
+                opponent.y = 300;
+
+            }
+
+
+            // =========================
+            // AI HIT
+            // =========================
+
+            let opponentCenterX =
+                opponent.x +
+                opponent.width / 2;
+
+
+            let opponentCenterY =
+                opponent.y +
+                opponent.height / 2;
+
+
+            let distanceX =
+                Math.abs(
+                    opponentCenterX -
+                    shuttle.x
+                );
+
+
+            let distanceY =
+                Math.abs(
+                    opponentCenterY -
+                    shuttle.y
+                );
+
+
+            // AI HIT RANGE CHANGES
+            // WITH DIFFICULTY
+
+            let hitRange = 80;
+
+
+            if (
+                difficulty === "easy"
+            ) {
+
+                hitRange = 60;
+
+            }
+
+
+            if (
+                difficulty === "medium"
+            ) {
+
+                hitRange = 90;
+
+            }
+
+
+            if (
+                difficulty === "hard"
+            ) {
+
+                hitRange = 120;
+
+            }
+
+
+            if (
+                distanceX < hitRange &&
+                distanceY < hitRange &&
+                shuttle.speedX > 0 &&
+                canAIHit
+            ) {
+
+
+                // EASY
+
+                if (
+                    difficulty === "easy"
+                ) {
+
+                    shuttle.speedX = -3;
+
+                    shuttle.speedY = 3;
+
+                }
+
+
+                // MEDIUM
+
+                if (
+                    difficulty === "medium"
+                ) {
+
+                    shuttle.speedX = -5;
+
+                    shuttle.speedY = 4;
+
+                }
+
+
+                // HARD
+
+                if (
+                    difficulty === "hard"
+                ) {
+
+                    shuttle.speedX = -8;
+
+                    shuttle.speedY = -6;
+
+                }
+
+
+                canAIHit = false;
+
+
+                setTimeout(
+                    function() {
+
+                        canAIHit = true;
+
+                    },
+                    800
+                );
+
+            }
+
+
+            // =========================
+            // SHUTTLE
+            // =========================
+
+            shuttle.x +=
+                shuttle.speedX;
+
+
+            shuttle.y +=
+                shuttle.speedY;
+
+
+            // TOP / BOTTOM
+
+            if (
+                shuttle.y <= 20 ||
+                shuttle.y >= 380
+            ) {
+
+                shuttle.speedY *= -1;
+
+            }
+
+
+            // =========================
+            // AI SCORES
+            // =========================
+
+            if (
+                shuttle.x <= 0
+            ) {
+
+                aiWinsPoint();
+
+                resetPositions();
+
+            }
+
+
+            // =========================
+            // PLAYER SCORES
+            // =========================
+
+            if (
+                shuttle.x >= 800
+            ) {
+
+                playerWinsPoint();
+
+                resetPositions();
+
+            }
+
+        }
+
+
+        // =========================
+        // DRAW
+        // =========================
+
+        function draw() {
+
+
+            ctx.clearRect(
+                0,
+                0,
+                canvas.width,
+                canvas.height
+            );
+
+
+            // NET
+
+            ctx.strokeStyle =
+                "white";
+
+            ctx.lineWidth = 5;
+
+
+            ctx.beginPath();
+
+
+            ctx.moveTo(
+                400,
+                0
+            );
+
+
+            ctx.lineTo(
+                400,
+                400
+            );
+
+
+            ctx.stroke();
+
+
+            // PLAYER
+
+            ctx.fillStyle =
+                "blue";
+
+
+            ctx.fillRect(
+
+                player.x,
+
+                player.y,
+
+                player.width,
+
+                player.height
+
+            );
+
+
+            // AI
+
+            ctx.fillStyle =
+                "orange";
+
+
+            ctx.fillRect(
+
+                opponent.x,
+
+                opponent.y,
+
+                opponent.width,
+
+                opponent.height
+
+            );
+
+
+            // SHUTTLE
+
+            ctx.fillStyle =
+                "red";
+
+
+            ctx.beginPath();
+
+
+            ctx.arc(
+
+                shuttle.x,
+
+                shuttle.y,
+
+                shuttle.radius,
+
+                0,
+
+                Math.PI * 2
+
+            );
+
+
+            ctx.fill();
+
+        }
+
+
+        // =========================
+        // GAME LOOP
+        // =========================
+
+        function gameLoop() {
+
+            update();
+
+            draw();
+
+            requestAnimationFrame(
+                gameLoop
+            );
+
+        }
+
+
+        // START GAME
+
+        updateDisplay();
+
+        gameLoop();
+
+    </script>
+
+</body>
+</html>
